@@ -1,0 +1,6 @@
+{
+  "name": "Ricettario",
+  "description": "Il tuo ricettario personale con ingredienti, tempi di cottura, procedimento e schermo sempre acceso mentre cucini.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

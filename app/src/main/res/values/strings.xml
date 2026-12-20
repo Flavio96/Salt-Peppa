@@ -1,0 +1,22 @@
+<resources>
+    <string name="app_name">Ricettario</string>
+    <string name="home_subtitle">Le tue ricette di casa</string>
+    <string name="search_placeholder">Cerca ricetta o ingrediente…</string>
+    <string name="new_recipe">Nuova ricetta</string>
+    <string name="empty_title">Il tuo ricettario è ancora vuoto</string>
+    <string name="empty_subtitle">Annota ingredienti, tempi di cottura e passaggi. Quando apri una ricetta, lo schermo resta sempre acceso finché non la chiudi.</string>
+    <string name="empty_cta">Crea la prima ricetta</string>
+    <string name="empty_samples_cta">Carica 2 ricette di esempio</string>
+    <string name="no_results_title">Nessuna ricetta trovata</string>
+    <string name="no_results_subtitle">Prova a cambiare filtro o parola chiave.</string>
+    <string name="screen_awake_on">Schermo acceso</string>
+    <string name="screen_awake_off">Blocco automatico</string>
+    <string name="cooking_mode">Modalità cucina</string>
+    <string name="close_recipe">Chiudi ricetta</string>
+    <string name="save_recipe">Salva ricetta</string>
+    <string name="update_recipe">Aggiorna ricetta</string>
+    <string name="ingredients_title">Ingredienti</string>
+    <string name="procedure_title">Procedimento</string>
+    <string name="notes_title">Note e consigli</string>
+    <string name="local_storage_notice">Ricette salvate sul dispositivo</string>
+</resources>
