@@ -35,11 +35,13 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.outlined.Backup
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.FavoriteBorder
 import androidx.compose.material.icons.outlined.RestaurantMenu
 import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material.icons.outlined.UploadFile
 import androidx.compose.material.icons.outlined.WbSunny
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.SearchOff
@@ -94,10 +96,13 @@ fun RecipeListScreen(
     onCreateRecipe: () -> Unit,
     onToggleFavorite: (Recipe) -> Unit,
     onAddSamples: () -> Unit,
+    onOpenBackup: () -> Unit,
+    snackbarHostState: androidx.compose.material3.SnackbarHostState,
 ) {
     Scaffold(
         contentWindowInsets = WindowInsets.safeDrawing,
         containerColor = MaterialTheme.colorScheme.background,
+        snackbarHost = { androidx.compose.material3.SnackbarHost(snackbarHostState) },
         floatingActionButton = {
             if (allRecipesCount > 0) {
                 ExtendedFloatingActionButton(
@@ -134,6 +139,7 @@ fun RecipeListScreen(
                 EmptyCookbookState(
                     onCreateRecipe = onCreateRecipe,
                     onAddSamples = onAddSamples,
+                    onOpenBackup = onOpenBackup,
                     modifier = Modifier.fillMaxSize(),
                 )
             } else {
@@ -150,7 +156,10 @@ fun RecipeListScreen(
                     modifier = Modifier.fillMaxSize(),
                 ) {
                     item(span = { GridItemSpan(maxLineSpan) }) {
-                        HomeHeader(recipeCount = allRecipesCount)
+                        HomeHeader(
+                            recipeCount = allRecipesCount,
+                            onOpenBackup = onOpenBackup,
+                        )
                     }
 
                     item(span = { GridItemSpan(maxLineSpan) }) {
@@ -185,7 +194,10 @@ fun RecipeListScreen(
 }
 
 @Composable
-private fun HomeHeader(recipeCount: Int) {
+private fun HomeHeader(
+    recipeCount: Int,
+    onOpenBackup: () -> Unit,
+) {
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -206,32 +218,35 @@ private fun HomeHeader(recipeCount: Int) {
                 Text(
                     text = when (recipeCount) {
                         0 -> stringResource(R.string.home_subtitle)
-                        1 -> "1 ricetta salvata sul telefono"
-                        else -> "$recipeCount ricette salvate sul telefono"
+                        1 -> "1 ricetta • backup attivo"
+                        else -> "$recipeCount ricette • backup attivo"
                     },
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
-            Surface(
-                shape = RoundedCornerShape(50),
-                color = MaterialTheme.colorScheme.secondaryContainer,
-                contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
             ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(5.dp),
-                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                IconButton(
+                    onClick = onOpenBackup,
+                    modifier = Modifier.testTag("open_backup_button"),
                 ) {
-                    Icon(
-                        imageVector = Icons.Outlined.WbSunny,
-                        contentDescription = null,
-                        modifier = Modifier.size(14.dp),
-                    )
-                    Text(
-                        text = "Anti-blocco",
-                        style = MaterialTheme.typography.labelSmall,
-                    )
+                    Box(
+                        contentAlignment = Alignment.Center,
+                        modifier = Modifier
+                            .size(40.dp)
+                            .clip(CircleShape)
+                            .background(MaterialTheme.colorScheme.surfaceVariant),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.Backup,
+                            contentDescription = "Backup e ripristino",
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(21.dp),
+                        )
+                    }
                 }
             }
         }
@@ -513,6 +528,7 @@ private fun MetaInline(
 private fun EmptyCookbookState(
     onCreateRecipe: () -> Unit,
     onAddSamples: () -> Unit,
+    onOpenBackup: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Box(
@@ -607,10 +623,29 @@ private fun EmptyCookbookState(
             Spacer(Modifier.height(10.dp))
 
             OutlinedButton(
-                onClick = onAddSamples,
+                onClick = onOpenBackup,
                 shape = RoundedCornerShape(16.dp),
                 contentPadding = PaddingValues(horizontal = 20.dp, vertical = 13.dp),
                 border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("empty_restore_backup_button"),
+            ) {
+                Icon(Icons.Outlined.UploadFile, contentDescription = null, modifier = Modifier.size(18.dp))
+                Spacer(Modifier.width(8.dp))
+                Text(
+                    text = "Ripristina da backup",
+                    style = MaterialTheme.typography.labelLarge,
+                )
+            }
+
+            Spacer(Modifier.height(6.dp))
+
+            OutlinedButton(
+                onClick = onAddSamples,
+                shape = RoundedCornerShape(16.dp),
+                contentPadding = PaddingValues(horizontal = 20.dp, vertical = 13.dp),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
                 modifier = Modifier
                     .fillMaxWidth()
                     .testTag("empty_load_samples_button"),
@@ -623,12 +658,13 @@ private fun EmptyCookbookState(
                 )
             }
 
-            Spacer(Modifier.height(14.dp))
+            Spacer(Modifier.height(10.dp))
 
             Text(
-                text = stringResource(R.string.local_storage_notice),
+                text = "Backup automatico Android attivo • esportabile in JSON",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center,
             )
         }
     }

@@ -7,6 +7,7 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.example.data.CookingMethod
 import com.example.data.Recipe
+import com.example.data.RecipeBackupManager
 import com.example.data.RecipeCategory
 import com.example.data.RecipeDifficulty
 import com.example.data.RecipeIngredient
@@ -22,6 +23,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import java.io.File
 
 data class KitchenTimerState(
     val label: String = "",
@@ -57,6 +59,15 @@ class RicettarioViewModel(
     private val _isLoaded = MutableStateFlow(false)
     val isLoaded: StateFlow<Boolean> = _isLoaded.asStateFlow()
 
+    private val _isBackupBusy = MutableStateFlow(false)
+    val isBackupBusy: StateFlow<Boolean> = _isBackupBusy.asStateFlow()
+
+    private val _backupFeedback = MutableStateFlow<String?>(null)
+    val backupFeedback: StateFlow<String?> = _backupFeedback.asStateFlow()
+
+    private val _lastBackupMs = MutableStateFlow(0L)
+    val lastBackupMs: StateFlow<Long> = _lastBackupMs.asStateFlow()
+
     val filteredRecipes: StateFlow<List<Recipe>> = combine(
         repository.allRecipes,
         _filter,
@@ -82,6 +93,79 @@ class RicettarioViewModel(
     private val _timerState = MutableStateFlow(KitchenTimerState())
     val timerState: StateFlow<KitchenTimerState> = _timerState.asStateFlow()
     private var timerJob: Job? = null
+
+    fun refreshLastBackupTimestamp(context: Context) {
+        _lastBackupMs.value = RecipeBackupManager.getLastBackupTimestamp(context)
+    }
+
+    fun clearBackupFeedback() {
+        _backupFeedback.value = null
+    }
+
+    fun exportBackupToUri(context: Context, uri: Uri) {
+        if (_isBackupBusy.value) return
+        viewModelScope.launch {
+            _isBackupBusy.value = true
+            val result = RecipeBackupManager.exportToUri(context, allRecipes.value, uri)
+            _isBackupBusy.value = false
+            result.onSuccess { count ->
+                _lastBackupMs.value = RecipeBackupManager.getLastBackupTimestamp(context)
+                _backupFeedback.value = if (count == 1) {
+                    "Backup salvato (1 ricetta)."
+                } else {
+                    "Backup salvato ($count ricette)."
+                }
+            }.onFailure {
+                _backupFeedback.value = "Impossibile salvare il backup. Riprova."
+            }
+        }
+    }
+
+    fun prepareShareBackup(context: Context, onReady: (File) -> Unit) {
+        if (_isBackupBusy.value) return
+        viewModelScope.launch {
+            _isBackupBusy.value = true
+            val result = RecipeBackupManager.exportToShareFile(context, allRecipes.value)
+            _isBackupBusy.value = false
+            result.onSuccess { file ->
+                _lastBackupMs.value = RecipeBackupManager.getLastBackupTimestamp(context)
+                onReady(file)
+            }.onFailure {
+                _backupFeedback.value = "Impossibile preparare il file di backup."
+            }
+        }
+    }
+
+    fun importBackupFromUri(context: Context, uri: Uri, skipDuplicates: Boolean) {
+        if (_isBackupBusy.value) return
+        viewModelScope.launch {
+            _isBackupBusy.value = true
+            val result = RecipeBackupManager.importFromUri(
+                context = context,
+                sourceUri = uri,
+                existingRecipes = allRecipes.value,
+                skipDuplicates = skipDuplicates,
+                repository = repository,
+            )
+            _isBackupBusy.value = false
+            result.onSuccess { summary ->
+                _backupFeedback.value = when {
+                    summary.importedCount == 0 && summary.skippedDuplicates > 0 ->
+                        "Tutte le ricette (${summary.skippedDuplicates}) erano già presenti."
+                    summary.importedCount == 0 ->
+                        "Nessuna ricetta trovata nel file selezionato."
+                    summary.skippedDuplicates > 0 ->
+                        "Importate ${summary.importedCount} ricette (${summary.skippedDuplicates} già presenti saltate)."
+                    summary.importedCount == 1 ->
+                        "Importata 1 ricetta!"
+                    else ->
+                        "Importate ${summary.importedCount} ricette!"
+                }
+            }.onFailure {
+                _backupFeedback.value = "File di backup non valido o danneggiato."
+            }
+        }
+    }
 
     fun updateSearchQuery(query: String) {
         _filter.update { it.copy(query = query) }

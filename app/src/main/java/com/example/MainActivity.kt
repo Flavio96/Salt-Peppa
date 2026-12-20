@@ -17,8 +17,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.compose.material3.SnackbarHostState
 import com.example.data.RecipeRepository
 import com.example.data.RicettarioDatabase
+import com.example.ui.components.BackupBottomSheet
 import com.example.ui.components.triggerTimerAlert
 import com.example.ui.screens.RecipeDetailScreen
 import com.example.ui.screens.RecipeEditorScreen
@@ -59,9 +61,23 @@ private fun RicettarioApp(viewModel: RicettarioViewModel) {
     val isLoaded by viewModel.isLoaded.collectAsStateWithLifecycle()
     val filter by viewModel.filter.collectAsStateWithLifecycle()
     val timerState by viewModel.timerState.collectAsStateWithLifecycle()
+    val isBackupBusy by viewModel.isBackupBusy.collectAsStateWithLifecycle()
+    val backupFeedback by viewModel.backupFeedback.collectAsStateWithLifecycle()
+    val lastBackupMs by viewModel.lastBackupMs.collectAsStateWithLifecycle()
 
     var currentScreen by remember { mutableStateOf<AppScreen>(AppScreen.Home) }
     var lastAlertedTimer by remember { mutableStateOf(false) }
+    var showBackupSheet by remember { mutableStateOf(false) }
+    val snackbarHostState = remember { SnackbarHostState() }
+
+    LaunchedEffect(backupFeedback) {
+        val msg = backupFeedback
+        if (msg != null) {
+            showBackupSheet = false
+            snackbarHostState.showSnackbar(msg)
+            viewModel.clearBackupFeedback()
+        }
+    }
 
     LaunchedEffect(timerState.finished) {
         if (timerState.finished && !lastAlertedTimer) {
@@ -70,6 +86,21 @@ private fun RicettarioApp(viewModel: RicettarioViewModel) {
         } else if (!timerState.finished) {
             lastAlertedTimer = false
         }
+    }
+
+    if (showBackupSheet) {
+        BackupBottomSheet(
+            recipesCount = allRecipes.size,
+            lastBackupMs = lastBackupMs,
+            isBusy = isBackupBusy,
+            onRefreshTimestamp = { viewModel.refreshLastBackupTimestamp(context) },
+            onExportToUri = { uri -> viewModel.exportBackupToUri(context, uri) },
+            onShareBackup = { onReady -> viewModel.prepareShareBackup(context, onReady) },
+            onImportFromUri = { uri, skipDuplicates ->
+                viewModel.importBackupFromUri(context, uri, skipDuplicates)
+            },
+            onDismiss = { showBackupSheet = false },
+        )
     }
 
     AnimatedContent(
@@ -92,6 +123,8 @@ private fun RicettarioApp(viewModel: RicettarioViewModel) {
                     onCreateRecipe = { currentScreen = AppScreen.Editor(recipeId = null, returnToDetail = false) },
                     onToggleFavorite = viewModel::toggleFavorite,
                     onAddSamples = viewModel::addSampleRecipes,
+                    onOpenBackup = { showBackupSheet = true },
+                    snackbarHostState = snackbarHostState,
                 )
             }
 
